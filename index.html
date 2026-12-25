@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Склад замка</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap">
+<style>
+:root{--bg:#eef0ea;--card:#fff;--text:#1d2119;--mute:#626a5a;--line:#cfd4c6;--track:#dfe3d8;--fill:#b98220;--done:#3d8b37;--btn:#1d2119;--btnt:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#14170f;--card:#1f2319;--text:#eef1e8;--mute:#a2ab97;--line:#363d2c;--track:#323828;--fill:#e0a33a;--done:#6cc25c;--btn:#eef1e8;--btnt:#14170f}}
+:root[data-theme="light"]{--bg:#eef0ea;--card:#fff;--text:#1d2119;--mute:#626a5a;--line:#cfd4c6;--track:#dfe3d8;--fill:#b98220;--done:#3d8b37;--btn:#1d2119;--btnt:#fff}
+:root[data-theme="dark"]{--bg:#14170f;--card:#1f2319;--text:#eef1e8;--mute:#a2ab97;--line:#363d2c;--track:#323828;--fill:#e0a33a;--done:#6cc25c;--btn:#eef1e8;--btnt:#14170f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif;padding:20px 14px 90px}
+main{max-width:1000px;margin:0 auto}
+h1,.name{font-family:"Pixelify Sans",system-ui,sans-serif}
+h1{margin:0 0 10px;font-size:32px}
+.bar{height:14px;background:var(--track);border:2px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--fill);transition:width .4s}
+.done .bar i,.bar.done i{background:var(--done)}
+input,textarea,button,select{font:inherit;color:inherit;border:2px solid var(--line);background:var(--card);padding:7px 10px;border-radius:0}
+button{cursor:pointer}
+button.main{background:var(--btn);color:var(--btnt);border-color:var(--btn)}
+button:disabled,input:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--fill);outline-offset:1px}
+.mute{color:var(--mute);font-size:13px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.card{background:var(--card);border:2px solid var(--line);padding:12px}
+.card.done{border-color:var(--done)}
+.head{display:flex;gap:9px;align-items:center}
+.cube{width:24px;height:24px;flex:none;box-shadow:inset -4px -4px 0 #0004,inset 4px 4px 0 #fff3}
+.name{font-size:17px;flex:1;min-width:0;overflow-wrap:anywhere}
+.check{color:var(--done);font-size:24px;font-weight:700;visibility:hidden}
+.done .check{visibility:visible}
+.nums{display:flex;justify-content:space-between;margin:8px 0 4px;font-variant-numeric:tabular-nums}
+.row{display:flex;gap:6px;margin-top:8px}
+.row input{flex:1;min-width:0}
+.who{margin-top:6px;min-height:19px}
+.link{border:0;background:none;padding:0;text-decoration:underline;color:var(--mute);font-size:13px}
+details{margin-top:18px;background:var(--card);border:2px solid var(--line);padding:12px}
+summary{cursor:pointer;font-weight:600}
+textarea{width:100%;min-height:120px;margin:8px 0}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--btn);color:var(--btnt);padding:10px 14px;display:none;gap:14px;align-items:center;width:max-content;max-width:92vw}
+#toast button{background:none;color:inherit;border-color:currentColor;padding:3px 8px}
+#log{list-style:none;margin:10px 0;padding:0}
+#log li{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+#log time{color:var(--mute);min-width:92px;font-variant-numeric:tabular-nums}
+#log .plus{color:var(--done);font-weight:700}
+#log .minus{color:#c24a3a;font-weight:700}
+#setup input{width:100%;margin:8px 0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Склад замка</h1>
+<section id="setup" class="card" hidden>
+<b>Первый запуск</b>
+<p>Вставь адрес своей базы Firebase (Realtime Database) и нажми «Создать склад».</p>
+<input id="dburl" placeholder="https://....firebasedatabase.app" aria-label="Адрес базы" autocomplete="off">
+<button class="main" id="create">Создать склад</button>
+<p class="mute">Если тебя пригласил друг, попроси у него полную ссылку вместе с частью после #.</p>
+<p id="setupmsg" role="alert"></p>
+</section>
+<div id="app" hidden>
+<div class="bar" id="allbar"><i></i></div>
+<div class="nums"><span id="alltext">Загрузка…</span><span id="allpct"></span></div>
+<div class="mute" id="status" role="alert"></div>
+<div class="mute" id="net"></div>
+<div class="top">
+<input id="nick" placeholder="Твой ник" maxlength="20" aria-label="Твой ник">
+<button id="copy" type="button">Скопировать ссылку для друзей</button>
+<label><input type="checkbox" id="only"> только то, чего не хватает</label>
+</div>
+<p class="mute">Пиши число блоков (500), стаки (3ст или 3ст 12) или минус, чтобы исправить ошибку (-64). 1 стак = 64.</p>
+<div id="grid"></div>
+<details open>
+<summary>История: кто что добавлял</summary>
+<div class="row"><select id="whofilter" aria-label="Чья история"></select></div>
+<ul id="log"></ul>
+<button id="more" type="button" hidden>Показать ещё</button>
+</details>
+<details>
+<summary>Добавить блоки или изменить нужное количество</summary>
+<p class="mute">Одна строка на блок, например: COBBLESTONE: 20 stacks &amp; 5 blocks или GLASS: 500. Если блок уже есть, обновится его нужное количество.</p>
+<textarea id="paste" aria-label="Список блоков"></textarea>
+<button class="main" id="import">Добавить в список</button>
+<span class="mute" id="importmsg"></span>
+</details>
+</div>
+</main>
+<div id="toast" role="status"><span id="toasttext"></span><button id="undo">Отменить</button></div>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import {getDatabase,ref,onValue,push,set,update,remove,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js';
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+$('nick').value=store.get('castle-nick')||'';
+$('nick').oninput=()=>{store.set('castle-nick',$('nick').value.trim());$('nick').setCustomValidity('')};
+
+let db=null,root='',blocks=[],log=[],ready={blocks:false,log:false},last=null,shown=30;
+const cards=new Map();
+
+const fmt=n=>n.toLocaleString('ru-RU');
+const stacks=n=>n<64?n+' шт':Math.floor(n/64)+' ст'+(n%64?' '+n%64:'');
+function parseQty(s){
+  s=s.toLowerCase().replace(/(\d)[ \u00a0](?=\d{3}(?!\d))/g,'$1').trim();
+  const sign=s.startsWith('-')?-1:1;
+  s=s.replace(/^[+-]\s*/,'');
+  if(!/^(\d+\s*(stacks?|стак\S*|ст|s|blocks?|блок\S*|бл|шт)?\s*(&|\+|и)?\s*)+$/.test(s))return NaN;
+  let total=0;
+  for(const m of s.matchAll(/(\d+)\s*(stack|стак|ст|s)?/g))total+=Number(m[1])*(m[2]?64:1);
+  return sign*total;
+}
+const color=name=>{
+  const n=name.toUpperCase();
+  for(const [k,c] of [['DEEPSLATE','#474a50'],['ANDESITE','#8b8f8d'],['SPRUCE','#70502f'],['OAK','#a98a54'],['BRICK','#7d7d7d'],['STONE','#8f8f8f'],['GLASS','#a9d6dd'],['DIRT','#86603f'],['SAND','#d8cc98'],['IRON','#cfcfcf'],['GOLD','#e6bd3c'],['COPPER','#b96f50']])
+    if(n.includes(k))return c;
+  let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))%360;
+  return `hsl(${h} 35% 48%)`;
+};
+
+const totals=id=>{
+  const byNick={};let sum=0;
+  for(const a of log)if(a.block===id){sum+=a.amount;byNick[a.nick]=(byNick[a.nick]||0)+a.amount}
+  return {sum:Math.max(0,sum),byNick};
+};
+
+function makeCard(b){
+  const c=el('div','card'),head=el('div','head'),cube=el('span','cube'),name=el('span','name');
+  head.append(cube,name,el('span','check','✓'));
+  const nums=el('div','nums'),have=el('b'),left=el('span','mute');nums.append(have,left);
+  const bar=el('div','bar'),fill=el('i');bar.append(fill);
+  const form=el('form','row'),input=el('input'),ok=el('button','main','Добавить');
+  input.placeholder='+500';input.autocomplete='off';form.append(input,ok);
+  const quick=el('div','row'),q1=el('button',null,'+1 стак'),q2=el('button',null,'+шалкер');
+  q1.type=q2.type='button';q2.title='27 стаков = 1728';quick.append(q1,q2);
+  const who=el('div','who mute'),del=el('button','link','убрать блок');del.type='button';
+  c.append(head,nums,bar,form,quick,who,del);
+  form.onsubmit=e=>{e.preventDefault();const n=parseQty(input.value);
+    if(!n){input.setCustomValidity('Напиши, например, 500 или 3ст');input.reportValidity();return}
+    if(add(b.id,n))input.value=''};
+  input.oninput=()=>input.setCustomValidity('');
+  q1.onclick=()=>add(b.id,64);
+  q2.onclick=()=>add(b.id,1728);
+  let armed;
+  del.onclick=()=>{
+    if(!armed){del.textContent='точно убрать? нажми ещё раз';armed=setTimeout(()=>{armed=null;del.textContent='убрать блок'},3000);return}
+    clearTimeout(armed);remove(ref(db,root+'/blocks/'+b.id)).catch(fail);
+  };
+  return {c,cube,name,have,left,fill,who,controls:[input,ok,q1,q2,del]};
+}
+
+function render(){
+  if(!ready.blocks||!ready.log)return;
+  const grid=$('grid'),seen=new Set();
+  let need=0,got=0,done=0;
+  blocks.forEach((b,i)=>{
+    seen.add(b.id);
+    let k=cards.get(b.id);
+    if(!k){k=makeCard(b);cards.set(b.id,k)}
+    if(grid.children[i]!==k.c)grid.insertBefore(k.c,grid.children[i]||null);
+    const {sum,byNick}=totals(b.id),full=sum>=b.need;
+    need+=b.need;got+=Math.min(sum,b.need);if(full)done++;
+    k.name.textContent=b.name;k.cube.style.background=color(b.name);
+    k.have.textContent=fmt(sum)+' / '+fmt(b.need);
+    k.left.textContent=full?'собрано':'ещё '+stacks(b.need-sum);
+    k.fill.style.width=Math.min(100,sum/b.need*100)+'%';
+    k.who.textContent=Object.entries(byNick).filter(e=>e[1]).sort((a,c)=>c[1]-a[1]).map(([n,v])=>n+': '+fmt(v)).join(' · ');
+    k.c.classList.toggle('done',full);
+    k.c.hidden=full&&$('only').checked;
+  });
+  for(const [id,k] of cards)if(!seen.has(id)){k.c.remove();cards.delete(id)}
+  const pct=need?Math.floor(got/need*100):0;
+  $('allbar').firstElementChild.style.width=pct+'%';
+  $('allbar').classList.toggle('done',need>0&&got>=need);
+  $('alltext').textContent=blocks.length?`${fmt(got)} из ${fmt(need)} блоков · готово ${done} из ${blocks.length}`:'Список пока пуст: добавь блоки внизу';
+  $('allpct').textContent=pct+'%';
+  renderLog();
+}
+
+function renderLog(){
+  const sel=$('whofilter'),pick=sel.value;
+  const nicks=[...new Set(log.map(a=>a.nick))].sort();
+  if(sel.options.length!==nicks.length+1){
+    sel.replaceChildren(new Option('Все игроки',''),...nicks.map(n=>new Option(n,n)));
+    sel.value=nicks.includes(pick)?pick:'';
+  }
+  const rows=log.filter(a=>!sel.value||a.nick===sel.value).sort((a,b)=>b.at-a.at);
+  $('log').replaceChildren(...rows.slice(0,shown).map(a=>{
+    const li=el('li'),d=new Date(a.at);
+    li.append(el('time',null,d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})),
+      el('b',null,a.nick),el('span',a.amount>0?'plus':'minus',(a.amount>0?'+':'')+fmt(a.amount)),el('span',null,a.name));
+    return li;
+  }));
+  if(!rows.length)$('log').append(el('li','mute','Пока никто ничего не добавил'));
+  $('more').hidden=rows.length<=shown;
+}
+$('more').onclick=()=>{shown+=50;renderLog()};
+$('whofilter').onchange=()=>{shown=30;renderLog()};
+
+function fail(e){
+  $('status').textContent=/permission/i.test((e.code||'')+e.message)?'База не пускает. Проверь, что правила вставлены и нажата кнопка Publish.':'Не сохранилось. Проверь интернет и попробуй ещё раз.';
+}
+
+// Every addition is its own history entry, so simultaneous additions never overwrite each other.
+function add(block,delta,quiet){
+  const nick=$('nick').value.trim();
+  if(!nick){$('nick').setCustomValidity('Сначала напиши свой ник');$('nick').reportValidity();return false}
+  delta=Math.max(delta,-totals(block).sum);
+  if(!delta)return true;
+  const name=blocks.find(b=>b.id===block)?.name||'';
+  $('status').textContent='';
+  push(ref(db,root+'/log'),{block,name,amount:delta,nick,at:serverTimestamp()}).catch(fail);
+  if(!quiet){
+    last={block,delta};
+    $('toasttext').textContent=(delta>0?'+':'')+fmt(delta)+' · '+name;
+    $('toast').style.display='flex';
+    clearTimeout(add.t);add.t=setTimeout(()=>$('toast').style.display='none',6000);
+  }
+  return true;
+}
+$('undo').onclick=()=>{if(last)add(last.block,-last.delta,true);last=null;$('toast').style.display='none'};
+$('only').onchange=render;
+
+$('import').onclick=async()=>{
+  const bad=[];let count=0,order=Math.max(0,...blocks.map(b=>b.order||0));
+  const lines=$('paste').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  $('import').disabled=true;
+  try{
+    for(const line of lines){
+      const m=line.match(/^(.+?)\s*:\s*(.+)$/)||line.match(/^(.*?[^\d\s])\s+(\d.*)$/);
+      const need=m?parseQty(m[2]):NaN;
+      if(!(need>0)){bad.push(line);continue}
+      const name=m[1].trim().toUpperCase().slice(0,60),old=blocks.find(b=>b.name===name);
+      const target=old?ref(db,root+'/blocks/'+old.id):push(ref(db,root+'/blocks'));
+      await set(target,{name,need,order:old?old.order:++order});count++;
+    }
+    $('paste').value=bad.join('\n');
+    $('importmsg').textContent=`Добавлено: ${count}`+(bad.length?`. Не понял строки, они остались в поле: ${bad.length}`:'');
+  }catch(e){fail(e)}
+  $('import').disabled=false;
+};
+
+const SEED=[['SPRUCE PLANKS',3069],['STONE BRICKS',2817],['POLISHED ANDESITE',1981],['STONE',1482],['STRIPPED SPRUCE LOG',1162],['DEEPSLATE TILES',1045],['OAK LOG',962],['STRIPPED OAK LOG',934],['SPRUCE SLAB',830],['DEEPSLATE TILE SLAB',500],['SPRUCE TRAPDOOR',458]];
+// The link carries everything: #database-host/secret-room-key
+const HOST=/^[a-z0-9-]+(\.[a-z0-9-]+)?\.(firebaseio\.com|firebasedatabase\.app)$/;
+const readLink=()=>{const [host,room]=location.hash.slice(1).split('/');return HOST.test(host)&&/^[a-z0-9]{16,}$/.test(room||'')?{host,room}:null};
+
+let connected=null;
+const connect=host=>connected?.host===host?connected.db:(connected={host,db:getDatabase(initializeApp({databaseURL:'https://'+host},host))}).db;
+
+function start({host,room}){
+  db=connect(host);
+  root='rooms/'+room;
+  $('setup').hidden=true;$('app').hidden=false;
+  const timer=setTimeout(()=>$('status').textContent='Пока не удаётся получить данные. Проверь интернет и адрес базы.',10000);
+  const listen=(name,apply)=>onValue(ref(db,root+'/'+name),snap=>{
+    apply(Object.entries(snap.val()||{}).map(([id,v])=>({id,...v})));
+    ready[name]=true;
+    if(ready.blocks&&ready.log){clearTimeout(timer);if($('status').textContent.startsWith('Пока'))$('status').textContent=''}
+    render();
+  },e=>{clearTimeout(timer);fail(e)});
+  listen('blocks',rows=>blocks=rows.sort((a,b)=>a.order-b.order));
+  listen('log',rows=>log=rows);
+  onValue(ref(db,'.info/connected'),s=>$('net').textContent=s.val()?'':'Нет связи с базой. Не закрывай страницу, пока связь не вернётся.');
+}
+
+$('create').onclick=async()=>{
+  const host=$('dburl').value.trim().toLowerCase().replace(/^https:\/\//,'').replace(/\/.*$/,'');
+  if(!HOST.test(host)){$('setupmsg').textContent='Это не похоже на адрес Realtime Database. Он заканчивается на firebaseio.com или firebasedatabase.app.';return}
+  const room=Array.from(crypto.getRandomValues(new Uint8Array(20)),n=>(n%36).toString(36)).join('');
+  $('create').disabled=true;$('setupmsg').textContent='Создаю…';
+  const slow=setTimeout(()=>$('setupmsg').textContent='База не отвечает. Проверь адрес и интернет, потом обнови страницу.',10000);
+  try{
+    await update(ref(connect(host),'rooms/'+room+'/blocks'),Object.fromEntries(SEED.map(([name,need],i)=>['b'+(i+1),{name,need,order:i+1}])));
+    history.replaceState(null,'','#'+host+'/'+room);
+    start({host,room});
+  }catch(e){
+    $('setupmsg').textContent='Не получилось. Проверь, что правила вставлены и нажата кнопка Publish.';
+    $('create').disabled=false;
+  }
+  clearTimeout(slow);
+};
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(location.href);$('copy').textContent='Ссылка скопирована'}
+  catch{$('copy').textContent='Скопируй адрес из строки браузера'}
+};
+window.onhashchange=()=>location.reload();
+const link=readLink();
+link?start(link):$('setup').hidden=false;
+</script>
+</body>
+</html>
